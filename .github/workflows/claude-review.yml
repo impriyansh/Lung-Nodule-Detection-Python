@@ -1,0 +1,69 @@
+name: Claude review
+
+# Every time a pull request is opened or gets new commits, Claude reads the
+# changes and leaves review comments on it, like a teammate would.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+# If you push again while a review is still running, stop the old one and
+# review the newest code instead.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Skip draft pull requests. Claude will look once you mark it ready.
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # Only one of these two needs to be set up in the repo's secrets.
+          # ANTHROPIC_API_KEY comes from console.anthropic.com and is paid per use.
+          # CLAUDE_CODE_OAUTH_TOKEN uses your Claude Pro or Max plan instead.
+          # You make it by running "claude setup-token" on your computer.
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+          # Shows a comment with a little checklist while the review is running.
+          track_progress: true
+
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Please review this pull request. The branch is already checked out.
+
+            This project finds lung nodules in chest CT scans with a classic
+            computer vision pipeline in Python (nodule_finder/), explained in a
+            notebook (notebooks/), with tests in tests/ that run with "pytest".
+            web/ is a plain HTML and JavaScript viewer with no build step.
+
+            Look for:
+            - Bugs, and image or maths steps that give wrong results
+              (for example mixed-up axes, millimetres vs pixels, HU values)
+            - Things that would break the web viewer in the browser or on a phone
+            - Missing or weak tests for the new code
+            - Code comments that are not in plain, simple spoken English
+            - Large data files being added to the repo by mistake
+
+            Keep it short and useful. Point out real problems first and skip
+            tiny style nitpicks. Write your comments in plain, simple English.
+
+            Use `gh pr comment` for your overall summary.
+            Use `mcp__github_inline_comment__create_inline_comment` (with
+            `confirmed: true`) to point at specific lines.
+            Only post GitHub comments. Don't just reply with text.
+
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

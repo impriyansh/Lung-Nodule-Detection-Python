@@ -1,0 +1,48 @@
+name: Deploy the viewer to GitHub Pages
+
+# The web/ folder is plain HTML, CSS and JavaScript, plus the results that
+# scripts/export_web.py saved into web/data/. There is nothing to build, so we
+# just put the folder online every time main changes.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never cancel a deploy halfway through. A newer one waits its turn instead.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      # Browsers keep an old copy of style.css and app.js for a while, so after
+      # an update people could still see the old look. Adding this version's
+      # commit id to the file names makes the browser fetch the new ones.
+      - name: Make browsers load the newest files
+        run: |
+          v="${GITHUB_SHA::7}"
+          sed -i "s#href=\"style.css\"#href=\"style.css?v=$v\"#; s#src=\"app.js\"#src=\"app.js?v=$v\"#" web/index.html
+          sed -i "s#'data/\([a-z.]*\)'#'data/\1?v=$v'#g" web/app.js
+          grep -n "?v=" web/index.html web/app.js
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
