@@ -5,8 +5,8 @@ The steps are:
 2. lungs      - find where the lungs are
 3. candidates - find bright blobs inside the lungs that might be nodules
 4. features   - measure each blob (size, roundness, brightness...)
-5. classify   - split the blobs into two groups with k-means and keep the
-                group that looks like nodules
+5. classify   - score each blob with a random forest trained on 63 scans
+                (or split them with k-means, the original way)
 6. evaluate   - compare what we found with the doctors' outline, if we have it
 
 You can run each step on its own, or use find_nodules() to run them all.

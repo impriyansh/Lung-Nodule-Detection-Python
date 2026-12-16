@@ -1,11 +1,29 @@
-"""Compare what we found with the doctors' outline.
+"""Compare what we found with the experts' outline.
 
-A blob counts as a hit if it touches the outlined tumour at all.
+A blob counts as being on the tumour if a fair part of it is inside the
+outline (at least a quarter of the blob), or if it holds at least half of the
+tumour. Just touching the outline is not enough: a long, winding vessel blob
+can brush past a tumour without really being it.
 """
 
 import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
+
+
+MIN_SHARE_OF_BLOB = 0.25
+MIN_SHARE_OF_TUMOUR = 0.5
+
+
+def blobs_on_tumour(blob_map, tumour):
+    """Return the set of blob numbers that count as being on this tumour."""
+    inside = blob_map[tumour & (blob_map > 0)]
+    if inside.size == 0:
+        return set()
+    ids, overlap = np.unique(inside, return_counts=True)
+    blob_sizes = ndi.sum(blob_map > 0, blob_map, index=ids)
+    good = (overlap >= MIN_SHARE_OF_BLOB * blob_sizes) | (overlap >= MIN_SHARE_OF_TUMOUR * tumour.sum())
+    return set(ids[good].tolist())
 
 
 def check_against_truth(blob_map, truth, table):
@@ -19,10 +37,10 @@ def check_against_truth(blob_map, truth, table):
         table["is_tumour"] = False
         return table, None
 
-    touched = set(np.unique(blob_map[truth & (blob_map > 0)]).tolist())
-    table["is_tumour"] = table["id"].isin(touched)
-
     tumours, count = ndi.label(truth)
+    on_tumour = [blobs_on_tumour(blob_map, tumours == t) for t in range(1, count + 1)]
+    table["is_tumour"] = table["id"].isin(set().union(*on_tumour))
+
     found_as_candidate = 0
     found_as_nodule = 0
     # If the blobs haven't been through pick_nodules yet, nothing is picked.
@@ -31,8 +49,7 @@ def check_against_truth(blob_map, truth, table):
     else:
         is_picked = pd.Series(False, index=table.index)
     picked = set(table.loc[is_picked, "id"].tolist())
-    for t in range(1, count + 1):
-        ids = set(np.unique(blob_map[(tumours == t) & (blob_map > 0)]).tolist())
+    for ids in on_tumour:
         found_as_candidate += bool(ids)
         found_as_nodule += bool(ids & picked)
 

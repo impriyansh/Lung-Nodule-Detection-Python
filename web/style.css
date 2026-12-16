@@ -229,6 +229,7 @@ input[type="range"] {
 .arrow { color: var(--muted); }
 
 .verdict { margin: 12px 0 0; font-weight: 600; }
+.overall { margin: 8px 0 0; }
 
 /* The list of picks. */
 .picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -265,6 +266,8 @@ input[type="range"] {
   font-style: normal;
   font-size: 0.75rem;
 }
+
+.tag.pick { background: rgba(244, 114, 182, 0.15); color: #f9a8d4; }
 
 .foot {
   max-width: 1200px;

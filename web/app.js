@@ -27,12 +27,12 @@ const STEPS = [
   {
     name: 'Blobs',
     layers: ['lungs', 'candidates'],
-    text: 'Step 2: inside the lungs, keep bright spots, rub away thin vessel lines, and group what is left into blobs 5 to 35 mm wide. These are the candidates.',
+    text: 'Step 2: inside the lungs, keep the bright parts, on each slice rub away anything thinner than a 5 mm disk (most blood vessels), and group what is left into blobs 5 to 80 mm wide. These are the candidates.',
   },
   {
     name: 'Picks',
     layers: ['candidates', 'picked'],
-    text: 'Step 3: measure each blob (size, roundness, brightness), let k-means split them into two groups, and keep the rounder, bigger group as nodules.',
+    text: 'Step 3: measure each blob (size, roundness, brightness, how much it hugs the lung wall). A random forest that learned from 62 other scans votes on each one. Blobs with 25% or more of the votes are picked.',
   },
   {
     name: 'Answer',
@@ -169,7 +169,7 @@ function buildSidePanel() {
       : `The real tumour is our number ${pickedTumour.rank} pick.`;
   } else if (tumourBlob) {
     rankText = `#${tumourBlob.rank}`;
-    verdict = `The real tumour was found as blob #${tumourBlob.rank}, but k-means did not pick it as a nodule.`;
+    verdict = `The real tumour was found as blob #${tumourBlob.rank}, but it did not get enough votes to be picked.`;
   } else {
     verdict = 'This time the pipeline missed the tumour.';
   }
@@ -196,7 +196,7 @@ function buildSidePanel() {
   }
 
   const list = $('picks');
-  for (const c of candidates.filter((x) => x.is_nodule).slice(0, 8)) {
+  for (const c of candidates.slice(0, 6)) {
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
@@ -204,13 +204,14 @@ function buildSidePanel() {
     button.innerHTML = `
       <span class="rank">#${c.rank}</span>
       <span class="what">${c.diameter_mm} mm · roundness ${c.roundness.toFixed(2)}
+        ${c.is_nodule ? '<em class="tag pick">picked</em>' : ''}
         ${c.is_tumour ? '<em class="tag">real tumour</em>' : ''}</span>
-      <span class="score">${c.score.toFixed(2)}</span>`;
+      <span class="score">${Math.floor(c.score * 100)}%</span>`;
     button.addEventListener('click', () => {
       state.selected = state.selected === c.rank ? null : c.rank;
       if (state.selected) {
         state.slice = c.slice;
-        state.layers.add('picked');
+        state.layers.add(c.is_nodule ? 'picked' : 'candidates');
       }
       refreshButtons();
       draw();
@@ -270,13 +271,14 @@ function draw() {
   }
 
   // 3. Rings and rank numbers around picked nodules on this slice.
-  if (state.layers.has('picked')) {
+  if (state.layers.has('picked') || state.selected) {
     for (const c of candidates) {
-      if (!c.is_nodule || state.slice < c.first_slice || state.slice > c.last_slice) continue;
+      const chosen = c.rank === state.selected;
+      const show = (c.is_nodule && state.layers.has('picked')) || chosen;
+      if (!show || state.slice < c.first_slice || state.slice > c.last_slice) continue;
       const radius = Math.max(10, (c.diameter_mm / info.spacing_mm[1]) * scale * 0.8);
       const cx = (c.col + 0.5) * scale;
       const cy = (c.row + 0.5) * scale;
-      const chosen = c.rank === state.selected;
       ctx.lineWidth = chosen ? 4 : 2;
       ctx.strokeStyle = chosen ? '#ffffff' : 'rgba(244,114,182,0.95)';
       ctx.beginPath();
@@ -321,9 +323,9 @@ function paintLayers(mask, out, cols, rows) {
       // whose blob isn't on this slice is just noise, so we skip it.
       const blob = rank > 0 ? candidates[rank - 1] : null;
       const real = blob && state.slice >= blob.first_slice && state.slice <= blob.last_slice;
-      if (real && show.has('picked') && blob.is_nodule) {
-        const chosen = rank === state.selected;
-        set(i, chosen ? [255, 255, 255] : COLOURS.picked, chosen ? 120 : 190);
+      const chosen = rank === state.selected;
+      if (real && ((show.has('picked') && blob.is_nodule) || chosen)) {
+        set(i, chosen ? [255, 255, 255] : COLOURS.picked, chosen ? 140 : 190);
         continue;
       }
       if (real && show.has('candidates')) { set(i, COLOURS.candidates, 170); continue; }

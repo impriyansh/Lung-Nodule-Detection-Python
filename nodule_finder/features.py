@@ -11,15 +11,28 @@ apart from a cut piece of blood vessel:
 - mean_hu:     how bright it is on average
 - spread_hu:   how much the brightness changes inside it
 - slices:      how many slices it shows up on
+- height_mm:   how tall it is from top to bottom, in mm
+- wall_touch:  how much of the blob sits right against the edge of the lung.
+               The heart and chest wall bulge into the lung area, and those
+               bits hug the edge. A tumour usually has lung all around it
+- depth_mm:    how far the deepest part of the blob is from the lung edge
 - z, y, x:     where its middle is (slice, row, column)
 """
 
 import numpy as np
 import pandas as pd
+from scipy import ndimage as ndi
 from skimage.measure import regionprops
 
+COLUMNS = ["id", "diameter_mm", "roundness", "fill", "mean_hu", "spread_hu", "slices",
+           "height_mm", "wall_touch", "depth_mm", "z", "y", "x"]
+TOUCHING_MM = 2.0  # this close to the lung edge counts as touching it
 
-def measure_candidates(hu, blob_map, spacing) -> pd.DataFrame:
+
+def measure_candidates(hu, blob_map, spacing, lungs) -> pd.DataFrame:
+    # For every voxel inside the lungs: how many mm to the nearest edge of the lung.
+    to_edge = ndi.distance_transform_edt(lungs, sampling=spacing)
+
     rows = []
     for blob in regionprops(blob_map, intensity_image=hu, spacing=spacing):
         z0, y0, x0, z1, y1, x1 = blob.bbox
@@ -32,6 +45,7 @@ def measure_candidates(hu, blob_map, spacing) -> pd.DataFrame:
         if z1 - z0 == 1:
             shortest = spacing[0]
         values = hu[blob.slice][blob.image]
+        edge = to_edge[blob.slice][blob.image]
         cz, cy, cx = (np.array(blob.centroid) / np.array(spacing))
         rows.append({
             "id": blob.label,
@@ -41,11 +55,12 @@ def measure_candidates(hu, blob_map, spacing) -> pd.DataFrame:
             "mean_hu": float(values.mean()),
             "spread_hu": float(values.std()),
             "slices": z1 - z0,
+            "height_mm": (z1 - z0) * spacing[0],
+            "wall_touch": float((edge <= TOUCHING_MM).mean()),
+            "depth_mm": float(edge.max()),
             "z": float(cz), "y": float(cy), "x": float(cx),
         })
-    columns = ["id", "diameter_mm", "roundness", "fill", "mean_hu", "spread_hu",
-               "slices", "z", "y", "x"]
     # Give every column a proper number type, even when there are no rows.
-    types = {name: float for name in columns}
+    types = {name: float for name in COLUMNS}
     types.update({"id": int, "slices": int})
-    return pd.DataFrame(rows, columns=columns).astype(types)
+    return pd.DataFrame(rows, columns=COLUMNS).astype(types)

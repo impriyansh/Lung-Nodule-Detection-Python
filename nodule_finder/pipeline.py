@@ -27,10 +27,11 @@ class Result:
         return self.table[self.table["is_nodule"]]
 
 
-def find_nodules(scan: Scan) -> Result:
+def find_nodules(scan: Scan, method: str = "forest") -> Result:
+    """Run every step. method is "forest" (the default) or "kmeans" (the original way)."""
     lungs = segment_lungs(scan.hu, scan.spacing)
     blob_map, _ = find_candidates(scan.hu, lungs, scan.spacing)
-    table = measure_candidates(scan.hu, blob_map, scan.spacing)
-    table = pick_nodules(table)
+    table = measure_candidates(scan.hu, blob_map, scan.spacing, lungs)
+    table = pick_nodules(table, method=method, scan_name=scan.name)
     table, summary = check_against_truth(blob_map, scan.truth, table)
     return Result(scan=scan, lungs=lungs, blob_map=blob_map, table=table, summary=summary)

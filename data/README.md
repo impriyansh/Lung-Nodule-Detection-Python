@@ -26,9 +26,20 @@ Inside the file:
 | `hu` | the CT numbers, shape (slices, rows, columns), int16 |
 | `spacing` | size of one voxel in mm: (between slices, row, column) |
 | `truth` | the experts' tumour outline, True/False, same shape as `hu` |
+| `name` | the scan's name in the dataset, e.g. `lung_057` (kept even if the file is renamed) |
 
 ## `msd_lung_index.json`
 
 The Decathlon keeps all 63 lung scans in one 8.5 GB file. This index says
 where each scan starts inside that file, so `scripts/get_scan.py` can download
 just the one you ask for (about 35 to 250 MB).
+
+## `training_blobs.csv`
+
+The random forest's examples. We ran the first pipeline steps (lungs,
+candidate blobs, measurements) on all 63 lung scans and wrote one row per
+blob: which scan it came from, its measurements, and `is_tumour` (True if it
+is on the experts' tumour outline: at least a quarter of the blob is inside
+it, or the blob holds at least half of the tumour). Rebuild it with `scripts/train.py`.
+It holds numbers only, no images. Since it comes from the Decathlon scans, it is
+shared under the same CC BY-SA 4.0 licence.

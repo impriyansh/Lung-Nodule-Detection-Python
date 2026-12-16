@@ -5,10 +5,9 @@ all of that, so we ask the server for just the bytes of the one scan we need
 (and its tumour outline). Our index file says where each scan sits inside the
 big file.
 
-Then we make it smaller so it is quick to work with:
-- every 2 x 2 block of pixels in a slice becomes 1 pixel (slices stay as they are)
-- we cut away the empty space around the body
-- we round CT numbers to steps of 4 HU, which you can't see but makes the file smaller
+Then we make it smaller so it is quick to work with (see shrink() in
+nodule_finder/scan.py): half as wide and tall, the empty space around the
+body cut away, and CT numbers rounded to steps of 4 HU.
 
 Examples:
     python scripts/get_scan.py lung_057                 # saves data/lung_057.npz
@@ -27,6 +26,10 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from nodule_finder.scan import load_scan  # noqa: E402
+
 INDEX = ROOT / "data" / "msd_lung_index.json"
 
 
@@ -59,32 +62,6 @@ def make_index(url):
             print(name, flush=True)
         offset += 512 + (info.size + 511) // 512 * 512
     return files
-
-
-def shrink(image_path, label_path):
-    """Turn a full size scan into our small .npz format."""
-    sys.path.insert(0, str(ROOT))
-    from nodule_finder.scan import load_scan
-
-    scan = load_scan(image_path)
-    truth = load_scan(label_path).hu > 0  # the outline file opens the same way as a scan
-
-    hu, z, y, x = scan.hu, *scan.hu.shape
-    y, x = y // 2 * 2, x // 2 * 2
-    small = hu[:, :y, :x].reshape(z, y // 2, 2, x // 2, 2).mean(axis=(2, 4))
-    small_truth = truth[:, :y, :x].reshape(z, y // 2, 2, x // 2, 2).mean(axis=(2, 4)) >= 0.5
-
-    # Cut away the empty space around the body.
-    body = (small > -500).any(axis=0)
-    rows, cols = np.where(body)
-    r0, r1 = max(rows.min() - 2, 0), rows.max() + 3
-    c0, c1 = max(cols.min() - 2, 0), cols.max() + 3
-    small = small[:, r0:r1, c0:c1]
-    small_truth = small_truth[:, r0:r1, c0:c1]
-
-    small = (np.round(np.clip(small, -1000, 1000) / 4) * 4).astype(np.int16)
-    spacing = np.array([scan.spacing[0], scan.spacing[1] * 2, scan.spacing[2] * 2], dtype=np.float32)
-    return small, spacing, small_truth
 
 
 def main():
@@ -136,8 +113,13 @@ def main():
             print(f"Downloading {kind}/{args.case}.nii.gz ({length / 1e6:.0f} MB)...", flush=True)
             download_part(url, start, length, paths[kind])
 
-        hu, spacing, truth = shrink(paths["imagesTr"], paths["labelsTr"])
-        np.savez_compressed(out, hu=hu, spacing=spacing, truth=truth)
+        # load_scan turns the scan the right way up and shrinks it.
+        scan = load_scan(paths["imagesTr"], truth_path=paths["labelsTr"])
+        hu = scan.hu
+        # Save the scan's real name inside the file too, so it stays known
+        # even if the file is renamed.
+        np.savez_compressed(out, hu=hu, spacing=np.array(scan.spacing, dtype=np.float32),
+                            truth=scan.truth, name=args.case)
         print(f"Saved {out} ({out.stat().st_size / 1e6:.1f} MB, {hu.shape[0]} slices)")
 
         if args.keep_full:
