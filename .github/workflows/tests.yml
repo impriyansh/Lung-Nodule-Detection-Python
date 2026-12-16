@@ -1,0 +1,25 @@
+name: Tests
+
+# Run the tests on every pull request and every push to main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      # Also run the whole notebook from top to bottom, to make sure it still works.
+      - run: jupyter nbconvert --to notebook --execute --output /tmp/check.ipynb notebooks/lung_nodule_walkthrough.ipynb

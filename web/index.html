@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lung Nodule Finder</title>
+  <meta name="description" content="Scroll through a real chest CT scan and watch a classic computer vision pipeline find a lung nodule.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Lung Nodule Finder</h1>
+    <p class="tagline">Scroll through a real chest CT scan and watch classic computer vision plus a small trained model find the tumour, step by step.</p>
+  </header>
+
+  <main class="layout">
+    <section class="viewer card" aria-label="CT scan viewer">
+      <nav class="steps" id="steps" aria-label="Pipeline steps"></nav>
+      <p class="step-text" id="step-text"></p>
+
+      <div class="screen" id="screen">
+        <canvas id="canvas" tabindex="0" aria-label="CT slice. Use the arrow keys to move through slices."></canvas>
+        <div class="badge slice-badge" id="slice-badge">Slice 1 / 1</div>
+        <div class="badge hint" id="hint">Scroll or drag sideways to move through slices</div>
+        <div class="loading" id="loading">Loading the scan…</div>
+      </div>
+
+      <div class="controls">
+        <button class="play" id="play" type="button" aria-label="Play">▶</button>
+        <input id="slider" type="range" min="0" max="0" value="0" aria-label="Slice">
+      </div>
+
+      <div class="layers" id="layers" role="group" aria-label="What to show"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>How it did</h2>
+        <div class="funnel" id="funnel"></div>
+        <p class="verdict" id="verdict"></p>
+        <p class="small overall">Across all 63 scans in the dataset, each judged by a model that never saw it, the tumour is the #1 blob on 56% of scans and in the top 3 on 75%.</p>
+      </section>
+
+      <section class="card">
+        <h2>Top blobs, best first</h2>
+        <p class="small">Tap one to jump to it. The percentage is the share of the forest's votes for "tumour". 25% or more gets picked.</p>
+        <ol class="picks" id="picks"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <p>Scan <span id="scan-name">lung_057</span> from the
+      <a href="http://medicaldecathlon.com/">Medical Segmentation Decathlon</a> (lung task, CC BY-SA 4.0),
+      shrunk to half size. Tumour outline drawn by the dataset's experts.</p>
+    <p>A learning project, not a medical tool. ·
+      <a href="https://github.com/impriyansh/Lung-Nodule-Detection-Python">Code on GitHub</a></p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

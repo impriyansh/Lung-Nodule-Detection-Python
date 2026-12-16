@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Scans are big. Download them with scripts/get_scan.py instead.
+# Only the one small sample scan is kept in the repo.
+*.nii
+*.nii.gz
+*.npz
+!data/lung_057.npz
+scans/
+
+# Mac and editor clutter
+.DS_Store
+.vscode/
+.idea/
